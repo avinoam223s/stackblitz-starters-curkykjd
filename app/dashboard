@@ -1,0 +1,84 @@
+"use client";
+import { useEffect, useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = "הכתובת_שלך";
+const supabaseAnonKey = "המפתח_הארוך_שלך";
+const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+export default function Dashboard() {
+  const [trades, setTrades] = useState<any[]>([]);
+  const [stats, setStats] = useState({ winRate: 0, totalR: 0, expectancy: 0 });
+
+  useEffect(() => {
+    async function fetchTrades() {
+      const { data } = await supabase.from('trades').select('*').order('created_at', { ascending: false });
+      if (data) {
+        setTrades(data);
+        calculateStats(data);
+      }
+    }
+    fetchTrades();
+  }, []);
+
+  const calculateStats = (data: any[]) => {
+    const wins = data.filter(t => t.result_r > 0).length;
+    const totalR = data.reduce((acc, t) => acc + (t.result_r || 0), 0);
+    setStats({
+      winRate: (wins / data.length) * 100 || 0,
+      totalR: totalR,
+      expectancy: totalR / data.length || 0
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-[#fcfcfc] text-black p-8 font-sans">
+      <div className="max-w-6xl mx-auto">
+        <header className="mb-12 border-b-4 border-black pb-6 flex justify-between items-end">
+          <h1 className="text-4xl font-black uppercase italic tracking-tighter">Performance Dashboard</h1>
+          <a href="/" className="text-[10px] font-bold border-2 border-black px-4 py-2 hover:bg-black hover:text-white transition-all uppercase">Back to Entry</a>
+        </header>
+
+        {/* Top Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16 text-center">
+          <div className="border-2 border-black p-8">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Total R Profit</p>
+            <p className="text-5xl font-black">{stats.totalR.toFixed(1)}R</p>
+          </div>
+          <div className="border-2 border-black p-8 bg-black text-white">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Win Rate</p>
+            <p className="text-5xl font-black">{stats.winRate.toFixed(0)}%</p>
+          </div>
+          <div className="border-2 border-black p-8">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Expectancy (per trade)</p>
+            <p className="text-5xl font-black">{stats.expectancy.toFixed(2)}R</p>
+          </div>
+        </div>
+
+        {/* Simple Table of Recent Trades */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b-2 border-black text-[10px] uppercase font-black">
+                <th className="py-4">Instrument</th>
+                <th className="py-4">Setup</th>
+                <th className="py-4">Result R</th>
+                <th className="py-4">Mental</th>
+              </tr>
+            </thead>
+            <tbody className="text-sm font-bold">
+              {trades.map((trade, i) => (
+                <tr key={i} className="border-b border-gray-200 hover:bg-gray-50 transition-colors">
+                  <td className="py-4">{trade.instrument}</td>
+                  <td className="py-4 italic">{trade.setup_type}</td>
+                  <td className={`py-4 ${trade.result_r >= 0 ? 'text-green-600' : 'text-red-600'}`}>{trade.result_r}R</td>
+                  <td className="py-4 text-gray-400 uppercase text-[10px]">{trade.mental_state}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
